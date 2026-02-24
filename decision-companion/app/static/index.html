@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Speaker Decision Companion System</title>
+  <meta name="description" content="Deterministic, explainable decision-support system for ranking Bluetooth speakers.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- ── Sidebar ── -->
+  <nav class="sidebar" aria-label="Navigation">
+    <div>
+      <div style="font-size:16px;font-weight:700;color:var(--accent);margin-bottom:4px;">🔊 Speaker DCS</div>
+      <div class="muted">Decision Companion System</div>
+    </div>
+
+    <h2>Inputs</h2>
+    <a class="nav-link active" data-section="speakers"    onclick="showSection('speakers',this)">📋 Speakers</a>
+    <a class="nav-link"        data-section="weights"     onclick="showSection('weights',this)">⚖️ Weights</a>
+    <a class="nav-link"        data-section="penalties"   onclick="showSection('penalties',this)">⚠️ Penalties</a>
+
+    <h2>Analysis</h2>
+    <a class="nav-link"        data-section="rank"        onclick="showSection('rank',this)">🏆 Rank Speakers</a>
+    <a class="nav-link"        data-section="ahp"         onclick="showSection('ahp',this)">📐 AHP Weights</a>
+
+    <h2>Reference</h2>
+    <a class="nav-link"        data-section="criteria"    onclick="showSection('criteria',this)">📖 Criteria List</a>
+  </nav>
+
+  <!-- ── Main content ── -->
+  <main class="main">
+
+    <!-- ═══ SPEAKERS SECTION ═══ -->
+    <section id="sec-speakers" class="section visible">
+      <div class="page-header">
+        <h1>Speaker Inputs</h1>
+        <p>Add two or more Bluetooth speakers to compare. All 18 numeric criteria are required.</p>
+      </div>
+
+      <div id="speakers-container"></div>
+
+      <div class="actions">
+        <button class="btn btn-primary" onclick="addSpeaker()">+ Add Speaker</button>
+        <button class="btn btn-secondary" onclick="loadSampleData()">Load Sample Data</button>
+        <button class="btn btn-secondary btn-sm" onclick="clearAllSpeakers()">Clear All</button>
+      </div>
+    </section>
+
+    <!-- ═══ WEIGHTS SECTION ═══ -->
+    <section id="sec-weights" class="section">
+      <div class="page-header">
+        <h1>Criterion Weights</h1>
+        <p>Adjust weights to reflect what matters most. Weights are auto-normalised to sum to 1.0.</p>
+      </div>
+
+      <div class="card">
+        <h3>Weight Allocation</h3>
+        <div class="weight-grid" id="weight-controls"></div>
+        <div class="actions mt-16">
+          <button class="btn btn-secondary btn-sm" onclick="equaliseWeights()">Equalise All</button>
+          <button class="btn btn-secondary btn-sm" onclick="resetWeights()">Reset Defaults</button>
+        </div>
+        <p class="muted mt-8" id="weight-total-note">Weights are auto-normalised before scoring.</p>
+      </div>
+    </section>
+
+    <!-- ═══ PENALTIES SECTION ═══ -->
+    <section id="sec-penalties" class="section">
+      <div class="page-header">
+        <h1>Penalty Configuration</h1>
+        <p>Configure deductions applied for misleading specifications or poor design choices.</p>
+      </div>
+
+      <div class="card">
+        <h3>Penalty Rules</h3>
+        <div id="penalty-controls"></div>
+        <p class="muted mt-8">Total penalty per speaker is capped at <strong id="max-penalty-val">50%</strong>.</p>
+      </div>
+    </section>
+
+    <!-- ═══ RANK SECTION ═══ -->
+    <section id="sec-rank" class="section">
+      <div class="page-header">
+        <h1>Speaker Rankings</h1>
+        <p>Deterministic, weighted rank using Min-Max Normalization + Penalty Deduction.</p>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-primary" onclick="runRanking()" id="rank-btn">▶ Run Ranking</button>
+        <span id="rank-spinner" class="hidden"><span class="spinner"></span>Scoring…</span>
+      </div>
+
+      <div id="rank-alert"></div>
+      <div id="rank-results" class="mt-16"></div>
+    </section>
+
+    <!-- ═══ AHP SECTION ═══ -->
+    <section id="sec-ahp" class="section">
+      <div class="page-header">
+        <h1>AHP Weight Derivation</h1>
+        <p>Use Analytic Hierarchy Process to derive criterion weights from pairwise comparisons (Saaty scale 1–9).</p>
+      </div>
+
+      <div class="card">
+        <h3>Step 1 — Select Criteria for Comparison</h3>
+        <p class="muted" style="margin-bottom:12px;">Choose at least 2 criteria. Diagonal will be filled with 1.0 automatically.</p>
+        <div id="ahp-criteria-select" class="form-grid"></div>
+        <div class="actions mt-16">
+          <button class="btn btn-secondary btn-sm" onclick="buildAhpMatrix()">Build Matrix</button>
+        </div>
+      </div>
+
+      <div id="ahp-matrix-card" class="card hidden">
+        <h3>Step 2 — Fill Pairwise Comparisons</h3>
+        <p class="muted" style="margin-bottom:12px;">How much more important is Row criterion vs Column criterion? (1 = equal, 9 = row vastly preferred)</p>
+        <div class="matrix-scroll">
+          <table class="matrix-table" id="ahp-matrix-table"></table>
+        </div>
+        <div class="actions mt-16">
+          <button class="btn btn-primary" onclick="computeAhpWeights()">Compute Weights</button>
+          <button class="btn btn-secondary btn-sm" onclick="applyAhpWeights()">Apply to Weights Panel</button>
+        </div>
+        <div id="ahp-result"></div>
+      </div>
+    </section>
+
+    <!-- ═══ CRITERIA SECTION ═══ -->
+    <section id="sec-criteria" class="section">
+      <div class="page-header">
+        <h1>Criteria Registry</h1>
+        <p>All 18 scoring criteria with type (benefit/cost), description, and value range.</p>
+      </div>
+      <div id="criteria-table-wrap"></div>
+    </section>
+
+  </main>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
