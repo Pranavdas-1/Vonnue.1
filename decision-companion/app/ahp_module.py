@@ -61,14 +61,14 @@ def compute_ahp_weights(request: AHPRequest) -> AHPResponse:
 
     # Step 4: λ_max
     lambda_values = [weighted_sum[i] / weights[i] for i in range(n) if weights[i] > 0]
-    lambda_max = sum(lambda_values) / len(lambda_values)
+    lambda_max = float(sum(lambda_values) / len(lambda_values) if lambda_values else 0.0)
 
     # Step 5: CI
-    ci = (lambda_max - n) / (n - 1) if n > 1 else 0.0
+    ci = float((lambda_max - n) / (n - 1) if n > 1 else 0.0)
 
     # Step 6: CR
-    ri = _RI.get(n, 1.49)   # fallback for n > 10
-    cr = ci / ri if ri > 0 else 0.0
+    ri = float(_RI.get(n, 1.49))   # fallback for n > 10
+    cr = float(ci / ri if ri > 0 else 0.0)
 
     is_consistent = cr <= _CONSISTENCY_THRESHOLD
     warning = None if is_consistent else (
@@ -78,7 +78,7 @@ def compute_ahp_weights(request: AHPRequest) -> AHPResponse:
 
     # Map weights to criterion keys
     weight_map = {
-        request.criteria[i]: round(weights[i], 6)
+        request.criteria[i]: float(round(weights[i], 6))
         for i in range(n)
     }
     # Fill zero weights for criteria not in the matrix
